@@ -59,6 +59,10 @@ export function block(title, body) {
   return `<section class="block"><h3>${esc(title)}</h3>${body}</section>`
 }
 
+export function foldBlock(title, body, { open = false } = {}) {
+  return `<details class="block fold-block"${open ? ' open' : ''}><summary class="fold-summary"><span class="fold-title">${esc(title)}</span></summary><div class="fold-body">${body}</div></details>`
+}
+
 export function inp(name, value, options = {}) {
   const save = options.save || 'text'
   const type = options.type || 'text'
@@ -103,20 +107,28 @@ export function readPicker(root, name) {
 }
 
 export function bindSaver(root, collect, saver) {
-  root.addEventListener('input', (event) => {
+  const onInput = (event) => {
     if (event.target?.dataset?.save === 'text') saver.schedule(collect())
-  })
-  root.addEventListener('change', (event) => {
+  }
+  const onChange = (event) => {
     if (event.target?.dataset?.save === 'now') saver.immediate(collect())
-  })
+  }
+  root.addEventListener('input', onInput)
+  root.addEventListener('change', onChange)
+  return () => {
+    root.removeEventListener('input', onInput)
+    root.removeEventListener('change', onChange)
+  }
 }
 
 export function bindGo(root, go) {
-  root.addEventListener('click', (event) => {
+  const onClick = (event) => {
     const button = event.target.closest('[data-goto]')
     if (!button) return
     go(button.dataset.goto)
-  })
+  }
+  root.addEventListener('click', onClick)
+  return () => root.removeEventListener('click', onClick)
 }
 
 export function objectUrl(record) {

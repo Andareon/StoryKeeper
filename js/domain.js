@@ -7,7 +7,7 @@ export const GAME_STATUSES = [
 
 export const CLUE_STATUSES = [
   ['found', 'Найдено'],
-  ['not_found', 'Нет'],
+  ['not_found', 'Ещё не найдено'],
 ]
 
 export const CLUE_TYPES = [
@@ -52,17 +52,25 @@ export const PLAYER_ATTITUDES = [
   ['fond', 'Рад игрокам', 'laugh'],
 ]
 
-export const SECTIONS = [
-  ['overview', 'Обзор', 'book-open'],
-  ['locations', 'Локации', 'map'],
-  ['people', 'Персонажи', 'users'],
-  ['clues', 'Улики и предметы', 'gem'],
-  ['players', 'Игроки', 'user-round'],
-  ['relations', 'Отношения', 'network'],
-  ['journal', 'Журнал сессий', 'scroll-text'],
-  ['notes', 'Заметки', 'notebook-pen'],
-  ['settings', 'Настройки', 'settings'],
+export const NAV_GROUPS = [
+  ['world', 'Мир', [
+    ['overview', 'Обзор', 'book-open'],
+    ['locations', 'Локации', 'map'],
+    ['people', 'Персонажи', 'users'],
+    ['clues', 'Улики и предметы', 'gem'],
+    ['relations', 'Отношения', 'network'],
+  ]],
+  ['table', 'Стол', [
+    ['players', 'Игроки', 'user-round'],
+    ['notes', 'Заметки', 'notebook-pen'],
+  ]],
+  ['record', 'Запись', [
+    ['journal', 'Журнал сессий', 'scroll-text'],
+    ['settings', 'Настройки', 'settings'],
+  ]],
 ]
+
+export const SECTIONS = NAV_GROUPS.flatMap(([, , items]) => items)
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024
 

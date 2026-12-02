@@ -130,8 +130,8 @@ async function renderPlayer(host, item, api, ctx) {
       }
     })
   }
-  bindSaver(host, collect, saver)
-  bindGo(host, ctx.go)
+  const unbindSaver = bindSaver(host, collect, saver)
+  const unbindGo = bindGo(host, ctx.go)
   const retitle = () => api.patchTitle(host.querySelector('[name="characterName"]').value || host.querySelector('[name="playerName"]').value)
   host.querySelector('[name="characterName"]').addEventListener('input', retitle)
   host.querySelector('[name="playerName"]').addEventListener('input', (event) => {
@@ -156,6 +156,8 @@ async function renderPlayer(host, item, api, ctx) {
   paintInfo()
   mountIcons(host)
   return async () => {
+    unbindSaver()
+    unbindGo()
     gallery.destroy()
     await relations.dispose()
     await saver.dispose()

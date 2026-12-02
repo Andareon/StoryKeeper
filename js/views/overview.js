@@ -10,6 +10,7 @@ import { campaignHash } from '../router.js'
 import { createSaver } from '../services/autosave.js'
 import { saveOrder } from '../services/persist.js'
 import { esc, formatWhen, icon, mountIcons } from '../ui/html.js'
+import { confirmDialog } from '../ui/modal.js'
 import { bindCardReorder } from '../ui/reorder.js'
 import { toast } from '../ui/toast.js'
 
@@ -133,11 +134,18 @@ export function mountOverview(host, ctx) {
       }, { signal })
     })
     beatsHost.querySelectorAll('[data-remove]').forEach((button) => {
-      button.addEventListener('click', (event) => {
+      button.addEventListener('click', async (event) => {
         event.stopPropagation()
         if (reorder.consumeClick()) return
         const id = button.dataset.remove
-        ctx.db.cache.progress.beats = (ctx.db.cache.progress.beats || []).filter((beat) => beat.id !== id)
+        const beat = beatById(id)
+        const ok = await confirmDialog({
+          title: 'Удалить веху',
+          text: `Убрать «${(beat?.title || 'без названия').trim() || 'без названия'}» из прохождения?`,
+          confirmLabel: 'Удалить',
+        })
+        if (!ok) return
+        ctx.db.cache.progress.beats = (ctx.db.cache.progress.beats || []).filter((item) => item.id !== id)
         paintBeats()
         saver.immediate(ctx.db.cache.progress)
       }, { signal })

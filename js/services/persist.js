@@ -1,3 +1,4 @@
+import { isDiscovered } from '../domain.js'
 import { syncChildLinks, syncSymmetric } from '../db/links.js'
 
 export async function saveLocation(db, draft) {
@@ -46,6 +47,26 @@ export async function saveClue(db, draft) {
 
 export async function savePlain(db, store, draft) {
   return db.put(store, draft)
+}
+
+export async function markCluesFound(db, ids) {
+  for (const id of ids || []) {
+    const clue = db.cache.clues.find((item) => item.id === id)
+    if (!clue || isDiscovered(clue.status)) continue
+    await saveClue(db, { ...clue, status: 'found' })
+  }
+}
+
+export async function rememberClueInSession(db, sessionId, clueId) {
+  if (!sessionId || !clueId) return null
+  const session = db.cache.sessions.find((item) => item.id === sessionId)
+  if (!session) return null
+  const found = new Set(session.foundClueIds || [])
+  if (found.has(clueId)) return session
+  return savePlain(db, 'sessions', {
+    ...session,
+    foundClueIds: [...found, clueId],
+  })
 }
 
 export async function saveOrder(db, store, ordered) {

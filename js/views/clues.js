@@ -9,7 +9,7 @@ import {
 } from '../domain.js'
 import { campaignHash } from '../router.js'
 import { createSaver } from '../services/autosave.js'
-import { saveClue, saveOrder } from '../services/persist.js'
+import { rememberClueInSession, saveClue, saveOrder } from '../services/persist.js'
 import { confirmDelete, noteLinks } from '../ui/bits.js'
 import { mountGallery } from '../ui/gallery.js'
 import {
@@ -112,11 +112,15 @@ async function renderClue(host, item, api, ctx) {
       tags: item.tags,
     }
   }
-  bindSaver(host, collect, saver)
-  bindGo(host, ctx.go)
+  const unbindSaver = bindSaver(host, collect, saver)
+  const unbindGo = bindGo(host, ctx.go)
   host.querySelector('[name="name"]').addEventListener('input', (event) => api.patchTitle(event.target.value))
-  host.querySelector('[name="status"]').addEventListener('change', (event) => {
+  host.querySelector('[name="status"]').addEventListener('change', async (event) => {
     api.patchMeta(labelOf(CLUE_STATUSES, event.target.value))
+    if (event.target.value !== 'found') return
+    const session = [...(ctx.db.cache.sessions || [])]
+      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0]
+    if (session) await rememberClueInSession(ctx.db, session.id, item.id)
   })
   host.querySelector('[data-delete]').onclick = () => confirmDelete(ctx, saver, api, {
     title: 'Удалить улику',
@@ -126,6 +130,8 @@ async function renderClue(host, item, api, ctx) {
   })
   mountIcons(host)
   return async () => {
+    unbindSaver()
+    unbindGo()
     gallery.destroy()
     await saver.dispose()
   }

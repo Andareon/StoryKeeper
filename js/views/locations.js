@@ -118,8 +118,8 @@ async function renderLocation(host, item, api, ctx) {
       tags: item.tags,
     }
   }
-  bindSaver(host, collect, saver)
-  bindGo(host, ctx.go)
+  const unbindSaver = bindSaver(host, collect, saver)
+  const unbindGo = bindGo(host, ctx.go)
   host.querySelector('[name="name"]').addEventListener('input', (event) => {
     api.patchTitle(event.target.value)
   })
@@ -132,6 +132,8 @@ async function renderLocation(host, item, api, ctx) {
   })
   mountIcons(host)
   return async () => {
+    unbindSaver()
+    unbindGo()
     gallery.destroy()
     await saver.dispose()
   }

@@ -1,7 +1,7 @@
-import { byNumberDesc, normalizeSession } from '../domain.js'
+import { byName, byNumberDesc, CLUE_STATUSES, labelOf, normalizeSession } from '../domain.js'
 import { campaignHash } from '../router.js'
 import { createSaver } from '../services/autosave.js'
-import { savePlain } from '../services/persist.js'
+import { markCluesFound, savePlain } from '../services/persist.js'
 import { confirmDelete } from '../ui/bits.js'
 import {
   bindGo,
@@ -19,7 +19,6 @@ import {
 } from '../ui/html.js'
 import { mountMaster } from '../ui/master.js'
 import { mountRows } from '../ui/rows.js'
-import { byName } from '../domain.js'
 
 export function mountJournal(host, ctx) {
   return mountMaster(host, {
@@ -47,7 +46,7 @@ export function mountJournal(host, ctx) {
 async function renderSession(host, item, api, ctx) {
   const clues = byName(ctx.db.cache.clues).map((clue) => ({
     id: clue.id,
-    label: clue.name || 'Улика',
+    label: `${clue.name || 'Улика'} · ${labelOf(CLUE_STATUSES, clue.status)}`,
     href: campaignHash(ctx.id, 'clues', clue.id),
   }))
   host.innerHTML = `
@@ -61,13 +60,25 @@ async function renderSession(host, item, api, ctx) {
         ${field('Что произошло', ta('description', item.description, 6))}
       `)}
       ${block('Важные события', '<div id="events"></div>')}
-      ${block('Найденные улики', picker('foundClueIds', clues, item.foundClueIds))}
+      ${block('Улики этой сессии', `
+        <p class="hint">Отметка ставит статус «Найдено» на карточке. Снятие убирает улику только из этой сессии.</p>
+        ${picker('foundClueIds', clues, item.foundClueIds)}
+      `)}
       ${block('Принятые решения', '<div id="decisions"></div>')}
       ${block('Заметки ведущего', ta('notes', item.notes, 4))}
       <div class="danger-row"><button type="button" class="btn btn-danger" data-delete>${icon('trash-2')}Удалить сессию</button></div>
     </div>`
+  const previousFound = new Set(item.foundClueIds || [])
   const saver = createSaver({
-    save: (draft) => savePlain(ctx.db, 'sessions', draft),
+    async save(draft) {
+      const nextFound = draft.foundClueIds || []
+      const added = nextFound.filter((id) => !previousFound.has(id))
+      await savePlain(ctx.db, 'sessions', draft)
+      previousFound.clear()
+      nextFound.forEach((id) => previousFound.add(id))
+      item.foundClueIds = nextFound
+      if (added.length) await markCluesFound(ctx.db, added)
+    },
     onStatus: ctx.setStatus,
   })
   const events = mountRows(host.querySelector('#events'), {
@@ -97,8 +108,8 @@ async function renderSession(host, item, api, ctx) {
       foundClueIds: readPicker(host, 'foundClueIds'),
     }
   }
-  bindSaver(host, collect, saver)
-  bindGo(host, ctx.go)
+  const unbindSaver = bindSaver(host, collect, saver)
+  const unbindGo = bindGo(host, ctx.go)
   host.querySelector('[name="title"]').addEventListener('input', (event) => api.patchTitle(event.target.value))
   host.querySelector('[data-delete]').onclick = () => confirmDelete(ctx, saver, api, {
     title: 'Удалить сессию',
@@ -106,5 +117,9 @@ async function renderSession(host, item, api, ctx) {
     store: 'sessions',
     id: item.id,
   })
-  return () => saver.dispose()
+  return async () => {
+    unbindSaver()
+    unbindGo()
+    await saver.dispose()
+  }
 }

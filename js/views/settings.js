@@ -57,7 +57,7 @@ export function mountSettings(host, ctx) {
     const values = readControls(host, ['name', 'description', 'status'])
     return { ...values, name: values.name.trim() || 'Без названия' }
   }
-  bindSaver(host, collect, saver)
+  const unbindSaver = bindSaver(host, collect, saver)
   paintCover()
   host.querySelector('[data-cover]').onchange = async (event) => {
     const file = event.target.files?.[0]
@@ -122,7 +122,12 @@ export function mountSettings(host, ctx) {
     }
   }
   mountIcons(host)
-  return { destroy: () => saver.dispose() }
+  return {
+    destroy: async () => {
+      unbindSaver()
+      await saver.dispose()
+    },
+  }
 
   function paintCover() {
     const preview = host.querySelector('#cover-preview')

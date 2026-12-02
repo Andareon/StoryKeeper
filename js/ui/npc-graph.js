@@ -1,23 +1,43 @@
 import { byName, relationLabel } from '../domain.js'
 
-const STYLE = [
-  { selector: 'node', style: {
+const PORTRAIT_W = 128
+const PORTRAIT_H = 160
+
+export function nodePortraitStyle(size = 'md') {
+  const wide = size === 'lg'
+  return {
     label: 'data(label)',
+    shape: 'round-rectangle',
+    'corner-radius': 8,
     'background-color': '#2a2433',
     'background-fit': 'cover',
+    'background-clip': 'node',
     'background-image': 'data(img)',
-    width: 52,
-    height: 52,
+    'background-image-opacity': 1,
+    'background-width': '100%',
+    'background-height': '100%',
+    width: wide ? 52 : 44,
+    height: wide ? 68 : 58,
     color: '#1c1720',
-    'font-size': 12,
+    'font-size': 13,
+    'font-weight': 600,
     'text-valign': 'bottom',
     'text-halign': 'center',
-    'text-margin-y': 8,
-    'text-max-width': 120,
+    'text-margin-y': 10,
+    'text-max-width': 140,
     'text-wrap': 'wrap',
+    'text-background-color': '#f7f4ee',
+    'text-background-opacity': 0.92,
+    'text-background-padding': '2px',
+    'text-background-shape': 'roundrectangle',
     'border-width': 2,
     'border-color': '#b8956a',
-  } },
+    'border-opacity': 1,
+  }
+}
+
+const STYLE = [
+  { selector: 'node', style: nodePortraitStyle('md') },
   { selector: 'node.is-focus', style: { 'border-width': 4 } },
   { selector: 'edge', style: edgeLabelStyle() },
   { selector: 'edge.is-picked', style: { width: 4 } },
@@ -122,17 +142,17 @@ function nodeFace(images, person) {
 
 export function initialsPortrait(name) {
   const canvas = document.createElement('canvas')
-  canvas.width = 160
-  canvas.height = 160
+  canvas.width = PORTRAIT_W
+  canvas.height = PORTRAIT_H
   const context = canvas.getContext('2d')
   if (!context) return ''
   context.fillStyle = '#2a2433'
-  context.fillRect(0, 0, 160, 160)
+  context.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H)
   context.fillStyle = '#f6f1e7'
-  context.font = '600 52px Georgia, "Palatino Linotype", Palatino, serif'
+  context.font = '600 48px Georgia, "Palatino Linotype", Palatino, serif'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
-  context.fillText(markOf(name), 80, 86)
+  context.fillText(markOf(name), PORTRAIT_W / 2, PORTRAIT_H / 2 + 4)
   return canvas.toDataURL('image/png')
 }
 
@@ -298,7 +318,7 @@ function labelShift(index) {
   return sign * 22 * Math.ceil(index / 2)
 }
 
-function paintSvgInitials(context, image, size) {
+function paintSvgInitials(context, image, width, height) {
   if (!(image.mime || '').includes('svg')) return
   const xml = new TextDecoder().decode(image.data)
   const text = xml.match(/<text[^>]*>([^<]{1,4})<\/text>/)?.[1]
@@ -307,7 +327,7 @@ function paintSvgInitials(context, image, size) {
   context.font = '600 46px Georgia, "Palatino Linotype", serif'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
-  context.fillText(text, size / 2, size / 2 + 2)
+  context.fillText(text, width / 2, height / 2 + 2)
 }
 
 export function rasterizePortrait(image) {
@@ -316,18 +336,23 @@ export function rasterizePortrait(image) {
     const picture = new Image()
     picture.onload = () => {
       try {
-        const size = 160
         const canvas = document.createElement('canvas')
-        canvas.width = size
-        canvas.height = size
+        canvas.width = PORTRAIT_W
+        canvas.height = PORTRAIT_H
         const context = canvas.getContext('2d')
-        const width = picture.naturalWidth || size
-        const height = picture.naturalHeight || size
-        const scale = Math.max(size / width, size / height)
+        const width = picture.naturalWidth || PORTRAIT_W
+        const height = picture.naturalHeight || PORTRAIT_H
+        const scale = Math.max(PORTRAIT_W / width, PORTRAIT_H / height)
         const drawWidth = width * scale
         const drawHeight = height * scale
-        context.drawImage(picture, (size - drawWidth) / 2, (size - drawHeight) / 2, drawWidth, drawHeight)
-        paintSvgInitials(context, image, size)
+        context.drawImage(
+          picture,
+          (PORTRAIT_W - drawWidth) / 2,
+          (PORTRAIT_H - drawHeight) / 2,
+          drawWidth,
+          drawHeight,
+        )
+        paintSvgInitials(context, image, PORTRAIT_W, PORTRAIT_H)
         resolve(canvas.toDataURL('image/png'))
       } catch {
         resolve('')

@@ -17,7 +17,7 @@ import {
   VISIBILITY,
 } from '../domain.js'
 import { campaignHash } from '../router.js'
-import { saveClue, savePlain } from '../services/persist.js'
+import { rememberClueInSession, saveClue, savePlain } from '../services/persist.js'
 import { esc, formatStamp, formatWhen, icon, mountIcons, objectUrl, todayInput } from '../ui/html.js'
 import { graphKeyHtml, mountNpcGraph, rasterizePortrait } from '../ui/npc-graph.js'
 import { toast } from '../ui/toast.js'
@@ -40,10 +40,15 @@ export function mountSession(host, ctx) {
     }
   }
   const openGroups = new Set([focusKind || 'locations'])
+  let activeSessionId = pickCurrentSession(cache.sessions)?.id || ''
   host.innerHTML = `
     <div class="session">
       <div class="session-tools">
         <button type="button" class="btn btn-ghost btn-small" data-focus>${icon('panel-left-close')}Скрыть список</button>
+        <label class="session-current">
+          <span class="lbl">Текущая сессия</span>
+          <select class="control" id="session-pick" aria-label="Текущая сессия"></select>
+        </label>
       </div>
       <div class="session-body">
         <aside class="session-rail" id="session-rail"></aside>
@@ -68,16 +73,42 @@ export function mountSession(host, ctx) {
       : `${icon('panel-left-close')}Скрыть список`
     mountIcons(focusBtn)
   }
+  function sessionLabel(session) {
+    if (!session) return 'Новая сессия'
+    return session.title || `Сессия ${session.number || ''}`.trim() || 'Сессия'
+  }
+  function paintSessionPick() {
+    const select = host.querySelector('#session-pick')
+    const sessions = [...(cache.sessions || [])].sort((a, b) => Number(b.number || 0) - Number(a.number || 0))
+    if (!sessions.length) {
+      select.innerHTML = '<option value="">Создастся при записи</option>'
+      activeSessionId = ''
+      return
+    }
+    if (!sessions.some((session) => session.id === activeSessionId)) {
+      activeSessionId = pickCurrentSession(sessions)?.id || sessions[0].id
+    }
+    select.innerHTML = sessions.map((session) => {
+      const when = session.date ? ` · ${formatWhen(session.date)}` : ''
+      return `<option value="${esc(session.id)}">${esc(sessionLabel(session))}${esc(when)}</option>`
+    }).join('')
+    select.value = activeSessionId
+  }
   function targets() {
     const select = host.querySelector('#note-target')
     const current = select.value
+    const active = (cache.sessions || []).find((session) => session.id === activeSessionId)
     const options = [
-      ['session', 'В текущую сессию'],
+      ['session', active ? `В сессию: ${sessionLabel(active)}` : 'В текущую сессию'],
       ['note', 'Новой заметкой'],
       ...byOrder(cache.players, 'characterName').map((player) => [`player:${player.id}`, `Игроку: ${playerTitle(player)}`]),
     ]
     select.innerHTML = options.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')
     if ([...select.options].some((option) => option.value === current)) select.value = current
+  }
+  host.querySelector('#session-pick').onchange = () => {
+    activeSessionId = host.querySelector('#session-pick').value
+    targets()
   }
   function paintRail() {
     const rail = host.querySelector('#session-rail')
@@ -290,7 +321,7 @@ export function mountSession(host, ctx) {
           <div class="status-picks">
             ${CLUE_STATUSES.map(([status, label]) => `<button type="button" class="btn btn-ghost btn-small${clue.status === status ? ' is-on' : ''}" data-clue="${esc(clue.id)}" data-status="${status}">${esc(label)}</button>`).join('')}
           </div>
-        </article>`).join('') || `<p class="hint">${focusKind === 'players' ? 'Отметки улик есть у локации и персонажа.' : 'Нет улик для этой карточки.'}</p>`}`
+        </article>`).join('') || `<p class="hint">${focusKind === 'players' ? 'Чтобы отметить находку, откройте локацию или персонажа в списке слева.' : 'Нет улик для этой карточки.'}</p>`}`
     box.querySelectorAll('[data-clue]').forEach((button) => {
       button.onclick = async () => {
         const clue = cache.clues.find((item) => item.id === button.dataset.clue)
@@ -298,6 +329,9 @@ export function mountSession(host, ctx) {
         ctx.setStatus('saving')
         try {
           await saveClue(ctx.db, { ...clue, status: button.dataset.status })
+          if (button.dataset.status === 'found' && activeSessionId) {
+            await rememberClueInSession(ctx.db, activeSessionId, clue.id)
+          }
           ctx.setStatus('saved')
           paintClues()
           paintRail()
@@ -314,8 +348,11 @@ export function mountSession(host, ctx) {
     const target = host.querySelector('#note-target').value
     ctx.setStatus('saving')
     try {
-      if (target === 'session') await appendSession(ctx, text)
-      else if (target === 'note') {
+      if (target === 'session') {
+        const saved = await appendSession(ctx, text, activeSessionId)
+        activeSessionId = saved.id
+        paintSessionPick()
+      } else if (target === 'note') {
         await savePlain(ctx.db, 'notes', normalizeNote({
           title: text.slice(0, 60),
           text,
@@ -340,6 +377,7 @@ export function mountSession(host, ctx) {
       ctx.setStatus('error', error)
     }
   }
+  paintSessionPick()
   targets()
   paintRail()
   paintRead()
@@ -543,17 +581,23 @@ function shotStrip(urls) {
   return `<div class="session-shots">${urls.map((url) => `<img class="session-shot" src="${esc(url)}" alt="">`).join('')}</div>`
 }
 
-async function appendSession(ctx, text) {
-  const sessions = ctx.db.cache.sessions
-  let current = [...sessions].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0]
+function pickCurrentSession(sessions) {
+  const list = sessions || []
+  if (!list.length) return null
+  return [...list].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0]
+}
+
+async function appendSession(ctx, text, sessionId = '') {
+  const sessions = ctx.db.cache.sessions || []
+  let current = sessionId ? sessions.find((session) => session.id === sessionId) : null
+  if (!current) current = pickCurrentSession(sessions)
   if (!current) {
-    current = await savePlain(ctx.db, 'sessions', normalizeSession({
+    return savePlain(ctx.db, 'sessions', normalizeSession({
       number: 1,
       date: todayInput(),
       title: 'Сессия 1',
       events: [{ id: crypto.randomUUID(), text }],
     }))
-    return current
   }
   return savePlain(ctx.db, 'sessions', {
     ...current,

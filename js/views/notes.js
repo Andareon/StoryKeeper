@@ -4,6 +4,7 @@ import { createSaver } from '../services/autosave.js'
 import { saveOrder, savePlain } from '../services/persist.js'
 import { confirmDelete } from '../ui/bits.js'
 import {
+  bindGo,
   bindSaver,
   block,
   field,
@@ -82,12 +83,8 @@ function renderNote(host, item, api, ctx) {
       clueIds: readPicker(host, 'clueIds'),
     }
   }
-  bindSaver(host, collect, saver)
-  host.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-goto]')
-    if (!button) return
-    ctx.go(button.dataset.goto)
-  })
+  const unbindSaver = bindSaver(host, collect, saver)
+  const unbindGo = bindGo(host, ctx.go)
   host.querySelector('[name="title"]').addEventListener('input', (event) => api.patchTitle(event.target.value))
   host.querySelector('[data-delete]').onclick = () => confirmDelete(ctx, saver, api, {
     title: 'Удалить заметку',
@@ -95,7 +92,11 @@ function renderNote(host, item, api, ctx) {
     store: 'notes',
     id: item.id,
   })
-  return () => saver.dispose()
+  return async () => {
+    unbindSaver()
+    unbindGo()
+    await saver.dispose()
+  }
 }
 
 async function keepOrder(ctx, store, ordered) {

@@ -1,4 +1,4 @@
-import { SECTIONS } from '../domain.js'
+import { NAV_GROUPS } from '../domain.js'
 import { campaignHash } from '../router.js'
 import { flushAll } from '../services/autosave.js'
 import { esc, icon, mountIcons } from '../ui/html.js'
@@ -62,10 +62,14 @@ function workShell(ctx, name) {
           <span>StoryKeeper</span>
         </button>
         <nav class="nav" aria-label="Разделы игры">
-          ${SECTIONS.map(([id, label, glyph]) => `
-            <button type="button" class="nav-btn${ctx.route.section === id ? ' is-active' : ''}" data-section="${id}">
-              ${icon(glyph)}<span>${esc(label)}</span>
-            </button>`).join('')}
+          ${NAV_GROUPS.map(([groupId, groupLabel, items]) => `
+            <div class="nav-group" data-nav-group="${esc(groupId)}">
+              <p class="nav-group-label">${esc(groupLabel)}</p>
+              ${items.map(([id, label, glyph]) => `
+                <button type="button" class="nav-btn${ctx.route.section === id ? ' is-active' : ''}" data-section="${id}">
+                  ${icon(glyph)}<span>${esc(label)}</span>
+                </button>`).join('')}
+            </div>`).join('')}
         </nav>
         <div class="side-foot">
           <button type="button" class="btn btn-small session-enter" data-session>${icon('crown')}Режим ведущего</button>

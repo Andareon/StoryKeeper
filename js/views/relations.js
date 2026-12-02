@@ -14,26 +14,10 @@ import { confirmDialog } from '../ui/modal.js'
 import { toast } from '../ui/toast.js'
 import { askRelation } from '../ui/relation-form.js'
 import { esc, field, icon, mountIcons, sel, ta } from '../ui/html.js'
-import { edgeLabelStyle, graphKeyHtml, initialsPortrait, rasterizePortrait, settleEdgeLabels } from '../ui/npc-graph.js'
+import { edgeLabelStyle, graphKeyHtml, initialsPortrait, nodePortraitStyle, rasterizePortrait, settleEdgeLabels } from '../ui/npc-graph.js'
 
 const EDGE = [
-  { selector: 'node', style: {
-    label: 'data(label)',
-    'background-color': '#2a2433',
-    'background-fit': 'cover',
-    'background-image': 'data(img)',
-    width: 58,
-    height: 58,
-    color: '#1c1720',
-    'font-size': 12,
-    'text-valign': 'bottom',
-    'text-halign': 'center',
-    'text-margin-y': 8,
-    'text-max-width': 120,
-    'text-wrap': 'wrap',
-    'border-width': 2,
-    'border-color': '#b8956a',
-  } },
+  { selector: 'node', style: nodePortraitStyle('lg') },
   { selector: 'edge', style: edgeLabelStyle() },
   { selector: 'edge.is-picked', style: { width: 4 } },
 ]

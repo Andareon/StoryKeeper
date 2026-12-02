@@ -147,8 +147,24 @@
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 14px;
   overflow: auto;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-group-label {
+  margin: 0 0 2px;
+  padding: 0 12px;
+  color: var(--sidebar-dim);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.78;
 }
 
 .nav-btn, .rail-btn {
@@ -338,6 +354,30 @@
 .rel-panel { overflow: auto; padding: 16px; max-height: calc(100vh - 120px); }
 
 .session { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
+
+.session-tools {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.session-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: min(100%, 320px);
+  margin-left: auto;
+}
+
+.session-current .lbl {
+  flex: none;
+  white-space: nowrap;
+}
+
+.session-current .control {
+  min-height: 36px;
+  min-width: 180px;
+}
 
 .session-body {
   display: grid;

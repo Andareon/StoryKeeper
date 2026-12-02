@@ -24,12 +24,12 @@ export async function createSampleCampaign() {
   const db = await openCampaign(created.id)
   try {
     const cover = await db.putImage(svgImage('Вересковая улица', '#2a2433', false))
-    const agathaPortrait = await db.putImage(svgImage('АГ', '#3f3348'))
-    const leonPortrait = await db.putImage(svgImage('ЛВ', '#3d4654'))
-    const irmaPortrait = await db.putImage(svgImage('ИС', '#3d4a40'))
-    const claraPortrait = await db.putImage(svgImage('КВ', '#4a3a3a'))
-    const adaPortrait = await db.putImage(svgImage('АК', '#3e4a55'))
-    const timPortrait = await db.putImage(svgImage('ТБ', '#4a4538'))
+    const agathaPortrait = await db.putImage(svgImage('АГ', '#3f3348', false))
+    const leonPortrait = await db.putImage(svgImage('ЛВ', '#3d4654', false))
+    const irmaPortrait = await db.putImage(svgImage('ИС', '#3d4a40', false))
+    const claraPortrait = await db.putImage(svgImage('КВ', '#4a3a3a', false))
+    const adaPortrait = await db.putImage(svgImage('АК', '#3e4a55', false))
+    const timPortrait = await db.putImage(svgImage('ТБ', '#4a4538', false))
     const meta = await db.getMeta()
     await db.putMeta({ ...meta, coverImageId: cover.id, status: 'active', description: STORY.description })
 
@@ -433,14 +433,15 @@ export async function createSampleCampaign() {
 
 function svgImage(label, color, square = true) {
   const safe = String(label).replace(/[&<>]/g, '')
-  const width = square ? 640 : 480
-  const height = 640
-  const fontSize = square ? 120 : (safe.length > 12 ? 36 : 56)
+  const width = square ? 640 : 512
+  const height = square ? 640 : 640
+  const fontSize = square ? 120 : (safe.length > 12 ? 36 : 110)
+  const textY = square ? 340 : 360
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect width="${width}" height="${height}" fill="${color}"/>
   <rect x="28" y="28" width="${width - 56}" height="${height - 56}" fill="none" stroke="#e6d7bf" stroke-width="2"/>
-  <text x="${width / 2}" y="340" fill="#f6f1e7" font-family="Georgia, serif" font-size="${fontSize}" text-anchor="middle">${safe}</text>
+  <text x="${width / 2}" y="${textY}" fill="#f6f1e7" font-family="Georgia, serif" font-size="${fontSize}" text-anchor="middle">${safe}</text>
 </svg>`
   return {
     data: new TextEncoder().encode(svg).buffer,

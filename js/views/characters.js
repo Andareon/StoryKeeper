@@ -18,6 +18,7 @@ import {
   block,
   esc,
   field,
+  foldBlock,
   icon,
   inp,
   mountIcons,
@@ -49,6 +50,7 @@ export function mountPeople(host, ctx) {
 }
 
 async function renderCharacter(host, item, api, ctx) {
+  const characterId = item.id
   const locations = byName(ctx.db.cache.locations).map((location) => ({
     id: location.id,
     label: location.name || 'Локация',
@@ -61,44 +63,54 @@ async function renderCharacter(host, item, api, ctx) {
   }))
   host.innerHTML = `
     <div class="stack">
-      ${block('Что говорить игрокам', `
+      ${block('Профиль', `
+        <div class="profile-card">
+          <div id="portrait" class="profile-portrait"></div>
+          <div class="profile-fields">
+            <div class="split">
+              ${field('Имя', inp('name', item.name))}
+              ${field('Возраст', inp('age', item.age, { placeholder: 'например, 58' }))}
+            </div>
+            ${field('Роль', inp('role', item.role, { placeholder: 'экономка, наследник, стражник' }))}
+            ${field('Отношение к игрокам', sel('playerAttitude', item.playerAttitude || 'neutral', PLAYER_ATTITUDES.map(([value, label]) => [value, label])))}
+            ${field('Кратко', ta('shortDescription', item.shortDescription, 3))}
+          </div>
+        </div>
+      `)}
+      ${block('За столом', `
         ${field('Что персонаж знает', ta('knows', item.knows, 4))}
         ${field('Что скрывает', ta('hides', item.hides, 3))}
         ${field('Что может рассказать', ta('canTell', item.canTell, 3))}
         <div id="dialogues"></div>
       `)}
-      ${block('Кто это', `
-        <div class="split">
-          ${field('Имя', inp('name', item.name))}
-          ${field('Возраст', inp('age', item.age, { placeholder: 'например, 58' }))}
-        </div>
-        ${field('Роль', inp('role', item.role, { placeholder: 'экономка, наследник, стражник' }))}
-        ${field('Отношение к игрокам', sel('playerAttitude', item.playerAttitude || 'neutral', PLAYER_ATTITUDES.map(([value, label]) => [value, label])), 'Как персонаж встречает игроков. В режиме ведущего значок стоит рядом с именем.')}
-        <div id="portrait"></div>
-        ${field('Кратко', ta('shortDescription', item.shortDescription, 3))}
-      `)}
-      ${block('Характер и внешность', `
+      ${foldBlock('Характер и внешность', `
         ${field('Характер', ta('personality', item.personality, 3))}
         ${field('Внешность', ta('appearance', item.appearance, 3))}
         ${field('Биография', ta('biography', item.biography, 5))}
         ${field('Манера речи', ta('speech', item.speech, 3, 'Как звучит, какие слова повторяет'))}
       `)}
-      ${block('Чего хочет', `
+      ${foldBlock('Чего хочет', `
         ${field('Мотивация', ta('motivation', item.motivation, 3))}
         ${field('Цели', ta('goals', item.goals, 3))}
         ${field('Секреты', ta('secrets', item.secrets, 4))}
       `)}
-      ${block('Где бывает', picker('locationIds', locations, item.locationIds))}
-      ${block('Связанные улики', picker('clueIds', clues, item.clueIds))}
-      ${block('Отношения', '<div id="relations"></div>')}
-      ${block('Заметки ведущего', `${ta('notes', item.notes, 4)}<div class="field"><span class="lbl">Связанные заметки</span>${noteLinks(ctx, 'characterIds', item.id)}</div>`)}
-      ${block('Теги', '<div id="tags"></div>')}
+      ${foldBlock('Связи и места', `
+        <div class="field"><span class="lbl">Где бывает</span>${picker('locationIds', locations, item.locationIds)}</div>
+        <div class="field"><span class="lbl">Связанные улики</span>${picker('clueIds', clues, item.clueIds)}</div>
+        <div class="field"><span class="lbl">Отношения</span><div id="relations"></div></div>
+      `)}
+      ${foldBlock('Заметки и теги', `
+        ${ta('notes', item.notes, 4)}
+        <div class="field"><span class="lbl">Связанные заметки</span>${noteLinks(ctx, 'characterIds', item.id)}</div>
+        <div class="field"><span class="lbl">Теги</span><div id="tags"></div></div>
+      `)}
       <div class="danger-row"><button type="button" class="btn btn-danger" data-delete>${icon('trash-2')}Удалить персонажа</button></div>
     </div>`
   const gallery = mountGallery(host.querySelector('#portrait'), {
     db: ctx.db,
     ids: item.portraitId ? [item.portraitId] : [],
     multiple: false,
+    variant: 'portrait',
     onChange: () => saver.immediate(collect()),
   })
   await gallery.paint()
@@ -113,33 +125,37 @@ async function renderCharacter(host, item, api, ctx) {
   const relations = mountRelationList(host.querySelector('#relations'), ctx, item.id)
   mountTags(host.querySelector('#tags'), item.tags, () => saver.immediate(collect()))
   function collect() {
+    const current = ctx.db.cache.characters.find((row) => row.id === characterId) || item
     dialogues.read()
     const portraits = gallery.read()
     return {
-      ...item,
+      ...current,
       ...readControls(host, [
         'name', 'age', 'role', 'playerAttitude', 'shortDescription', 'personality', 'appearance', 'biography',
         'speech', 'motivation', 'goals', 'secrets', 'knows', 'hides', 'canTell', 'notes',
       ]),
+      id: characterId,
       portraitId: portraits[0] || '',
       locationIds: readPicker(host, 'locationIds'),
       clueIds: readPicker(host, 'clueIds'),
-      dialogues: item.dialogues,
-      tags: item.tags,
+      dialogues: current.dialogues,
+      tags: current.tags,
     }
   }
-  bindSaver(host, collect, saver)
-  bindGo(host, ctx.go)
+  const unbindSaver = bindSaver(host, collect, saver)
+  const unbindGo = bindGo(host, ctx.go)
   host.querySelector('[name="name"]').addEventListener('input', (event) => api.patchTitle(event.target.value))
   host.querySelector('[name="role"]').addEventListener('input', (event) => api.patchMeta(event.target.value))
   host.querySelector('[data-delete]').onclick = () => confirmDelete(ctx, saver, api, {
     title: 'Удалить персонажа',
     text: `Удалить «${host.querySelector('[name="name"]').value.trim() || 'без имени'}»? Связи с этим персонажем будут сняты.`,
     store: 'characters',
-    id: item.id,
+    id: characterId,
   })
   mountIcons(host)
   return async () => {
+    unbindSaver()
+    unbindGo()
     gallery.destroy()
     await relations.dispose()
     await saver.dispose()

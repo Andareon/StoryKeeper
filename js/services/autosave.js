@@ -40,6 +40,7 @@ export function createSaver({ save, onStatus, delay = 500 }) {
       }, delay)
     },
     immediate(data) {
+      if (closed) return Promise.resolve()
       pending = data
       return api.flush()
     },
